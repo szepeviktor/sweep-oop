@@ -149,7 +149,7 @@ export async function clickAndSettle( el ) {
 }
 
 /**
- * The id WP_Sweep_Admin::MESSAGE_ID carries, and the Sweep link's
+ * The id Admin::MESSAGE_ID carries, and the Sweep link's
  * aria-controls with it.
  *
  * Not a value this file is free to choose: fixture.test.js reads the constant
@@ -158,7 +158,7 @@ export async function clickAndSettle( el ) {
 export const MESSAGE_ID = 'wp-sweep-message';
 
 /**
- * The screen, as WP_Sweep_Admin::render_page() and WP_List_Table build it.
+ * The screen, as Admin::render_page() and WP_List_Table build it.
  *
  * This is a transcription, not an approximation, and the difference nearly cost
  * the 2.0.0 release: the version that stood here before it put .sweep-message
@@ -245,7 +245,7 @@ function countCell( { name, type, count, deferred } ) {
 }
 
 /**
- * One row, as WP_Sweep_List_Table renders it.
+ * One row, as SweepListTable renders it.
  *
  * @param {Object}  options            Options.
  * @param {string}  options.name       Sweep name.

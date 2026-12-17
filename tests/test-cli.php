@@ -5,6 +5,9 @@
  * @package WP-Sweep
  */
 
+use LesterChan\WPSweep\Command;
+
+
 /**
  * The CLI is a documented interface — the readme advertises `wp sweep --all`
  * and `wp sweep <name>` — and it deletes data without confirmation. It had no
@@ -33,7 +36,7 @@ class WP_Sweep_CLI_Test extends WP_Sweep_TestCase {
 	 * @return array The error messages it reported.
 	 */
 	protected function run_command_expecting_refusal( $args = array() ) {
-		$command = new WP_Sweep_Command();
+		$command = new Command( $this->sweep() );
 
 		try {
 			$command( $args, array() );
@@ -52,7 +55,7 @@ class WP_Sweep_CLI_Test extends WP_Sweep_TestCase {
 	 * @return array The success messages it reported.
 	 */
 	protected function run_command( $args = array(), $assoc_args = array() ) {
-		$command = new WP_Sweep_Command();
+		$command = new Command( $this->sweep() );
 		$command( $args, $assoc_args );
 
 		return WP_CLI::$successes;
@@ -199,7 +202,7 @@ class WP_Sweep_CLI_Test extends WP_Sweep_TestCase {
 	public function test_run_sweep_accepts_a_list() {
 		$revisions = $this->make_revisions( 1 );
 
-		$command = new WP_Sweep_Command();
+		$command = new Command( $this->sweep() );
 		$command->run_sweep( array( 'revisions' ) );
 
 		$this->assertNull( get_post( $revisions[0] ), 'run_sweep accepts a list and sweeps what it names.' );
@@ -229,16 +232,15 @@ class WP_Sweep_CLI_Test extends WP_Sweep_TestCase {
 	/**
 	 * The plugin registers the command under the name the readme documents.
 	 *
-	 * WP_Sweep::register_command() gates on the WP_CLI constant, which cannot be defined
+	 * Plugin::register_command() gates on the WP_CLI constant, which cannot be defined
 	 * here without changing what every other test sees, so the registration
 	 * is asserted against the source.
 	 */
 	public function test_command_is_registered_under_the_name_1_2_0_shipped() {
-		$code = $this->source_without_comments( '/includes/class-wp-sweep.php' );
+		$code = $this->source_without_comments( '/includes/Plugin.php' );
 
-		$this->assertStringContainsString( "require_once WP_SWEEP_DIR . 'includes/class-wp-sweep-command.php';", $code, 'The command class is required before it is registered.' );
-		$this->assertStringContainsString( "WP_CLI::add_command( 'sweep', 'WP_Sweep_Command' );", $code, 'And registered as the bare noun the released 1.2.0 shipped, not the plugin slug.' );
+		$this->assertStringContainsString( "WP_CLI::add_command( 'sweep', new Command( \$sweep ) );", $code, 'The command receives the shared service under the original bare noun.' );
 		$this->assertStringContainsString( "defined( 'WP_CLI' )", $code, 'Guarded on WP_CLI, so a web request never loads it.' );
-		$this->assertStringNotContainsString( 'add_command( WP_SWEEP_SLUG', $code, 'The slug constant names the directory, not the command; wp wp-sweep stutters.' );
+		$this->assertStringNotContainsString( "add_command( Config::get( 'slug' )", $code, 'The command name remains independent of the plugin slug.' );
 	}
 }

@@ -5,6 +5,9 @@
  * @package WP-Sweep
  */
 
+use LesterChan\WPSweep\RestApi;
+
+
 /**
  * Each of these failed against the code as it stood before 2.0.0. They are
  * kept apart from the behaviour suite so it stays obvious which assertions
@@ -119,7 +122,7 @@ class WP_Sweep_Regressions_Test extends WP_Sweep_TestCase {
 	 * The REST allow list is that same list rather than a second copy.
 	 */
 	public function test_rest_api_uses_the_canonical_list() {
-		$api        = new WP_Sweep_API();
+		$api        = new RestApi( $this->sweep() );
 		$reflection = new ReflectionMethod( $api, 'is_sweep_name_valid' );
 
 		foreach ( $this->sweep()->get_sweep_names() as $name ) {
@@ -271,7 +274,7 @@ class WP_Sweep_Regressions_Test extends WP_Sweep_TestCase {
 
 		// The class files and the admin screen move to includes/ in 2.0.0;
 		// both locations are globbed so this keeps working across the move.
-		foreach ( array( '/inc/*.php', '/includes/*.php', '/admin.php' ) as $pattern ) {
+		foreach ( array( '/inc/*.php', '/includes/*.php', '/includes/Operations/*.php', '/admin.php' ) as $pattern ) {
 			$matches = glob( $root . $pattern );
 
 			if ( is_array( $matches ) ) {

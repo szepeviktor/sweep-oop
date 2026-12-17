@@ -34,14 +34,24 @@
 	Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
+declare(strict_types=1);
+
+namespace LesterChan\WPSweep;
+
 defined( 'ABSPATH' ) || exit;
 
-define( 'WP_SWEEP_VERSION', '2.0.1' );
-define( 'WP_SWEEP_SLUG', 'wp-sweep' );
-define( 'WP_SWEEP_MAIN_FILE', __FILE__ );
-define( 'WP_SWEEP_DIR', plugin_dir_path( __FILE__ ) );
-define( 'WP_SWEEP_URL', plugin_dir_url( __FILE__ ) );
+if ( ! class_exists( Config::class ) ) {
+	require_once __DIR__ . '/autoload/autoload.php';
+}
 
-require_once WP_SWEEP_DIR . 'includes/class-wp-sweep.php';
+Config::init(
+	array(
+		'version'   => '2.0.1',
+		'file'      => __FILE__,
+		'directory' => plugin_dir_path( __FILE__ ),
+		'url'       => plugin_dir_url( __FILE__ ),
+		'slug'      => 'wp-sweep',
+	)
+);
 
-WP_Sweep::get_instance();
+add_action( 'plugins_loaded', array( Plugin::class, 'boot' ), 0, 0 );

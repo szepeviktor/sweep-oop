@@ -1,9 +1,12 @@
 <?php
 /**
- * Tests for WP_Sweep::details().
+ * Tests for Sweep::details().
  *
  * @package WP-Sweep
  */
+
+use LesterChan\WPSweep\Sweep;
+
 
 /**
  * The Details button is the only chance a user gets to look before deleting,

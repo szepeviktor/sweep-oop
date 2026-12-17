@@ -67,20 +67,20 @@ wp-env runs on ports 8924 (dev) and 8925 (tests).
 
 ### Entry point
 
-`wp-sweep.php` carries the header, the GPL block, the six constants
-(`WP_SWEEP_VERSION`, `WP_SWEEP_DB_VERSION`, `WP_SWEEP_SLUG`,
-`WP_SWEEP_MAIN_FILE`, `WP_SWEEP_DIR`, `WP_SWEEP_URL`), one `require_once` and
-one call. No logic.
+`wp-sweep.php` loads Composer's autoloader, initializes the immutable
+`LesterChan\WPSweep\Config` container, and registers the plugin's hooks.
+Classes follow PSR-4: `LesterChan\WPSweep\` maps to `includes/`, with matching
+case-sensitive filenames such as `Plugin.php` and `UnapprovedComments.php`.
+Sweep operations live in the `LesterChan\WPSweep\Operations` subnamespace,
+under `includes/Operations/`, together with `Operation` and `AbstractOperation`.
+There are no global compatibility aliases. Build a production autoloader with
+`COMPOSER_VENDOR_DIR=autoload composer dump-autoload --optimize --no-dev`
+when preparing a release. The release excludes `vendor/`, so the checked-in
+production autoloader lives in `autoload/`.
 
-**Never build a path or URL from the literal string `wp-sweep`.** Use
-`WP_SWEEP_DIR` and `WP_SWEEP_URL`, which are derived from `__FILE__`. The plugin
-has to keep working when it is installed under a different directory name, and a
-hardcoded slug fails silently — the script 404s while the markup still looks
-well-formed. `WP_Sweep_Admin_Test` asserts on this. `WP_SWEEP_SLUG` is the
-literal slug on purpose, and nothing in `includes/` reads it any more — it is
-declared for consistency with the other constants rather than because anything
-needs it. Do not reach for it to save typing a literal: its last caller was
-`add_command()`, and see below for why that stopped.
+**Never build a path or URL from the literal string `wp-sweep`.** Use the
+directory and URL from `Config`, which are derived from `__FILE__`. This keeps
+renamed installations working.
 
 **The WP-CLI command and the REST namespace are bare nouns, not the slug**:
 `wp sweep` and `sweep/v1`, which is what the released 1.2.0 shipped. A `wp-`
@@ -93,17 +93,27 @@ plugin, and that is the accepted trade. **Do not pass `WP_SWEEP_SLUG` to
 `sweep` is a specific enough noun to claim. Names like `email`, `print` and
 `stats` are not, and a plugin registering one of those should qualify it.
 
-### `includes/class-wp-sweep.php` — the engine
+### `includes/Sweep.php` — the engine
 
-`WP_Sweep` is a singleton reached through `WP_Sweep::get_instance()`.
+`Plugin::boot()` constructs one `Sweep` and supplies it to `Admin`, `RestApi`
+and `Command`. Admin constructs `SweepListTable` with that same service and
+the requested preview items. `Sweep` has no singleton accessor or bootstrap
+wrappers. Code outside the plugin can construct its own `new Sweep()`.
+`Admin` and `RestApi` constructors only receive dependencies; `Plugin::boot()`
+calls their `register()` methods explicitly to attach WordPress hooks.
 
 * `get_sweeps()` — the single canonical list: name => label, type, group. The
   REST API, the WP-CLI command, the AJAX handlers and the screen all defer to
   it. **Do not add a second copy.** The declaration order is the order the
   sweeps must run in: posts are deleted before the sweeps that hunt for the meta
   that deleting them just orphaned.
-* `count()`, `details()`, `sweep()` — three parallel switches keyed on a sweep
-  name. `WP_Sweep_Sweep_Names_Test` fails until all three handle a new name.
+* `count()`, `details()`, `sweep()` retain the public API and filters. Each
+  sweep has an operation class implementing `Operation`; the engine
+  resolves it lazily from the canonical name. `WP_Sweep_Sweep_Names_Test`
+  checks every registered name resolves to an operation.
+* `Queries` supplies shared queries and protection rules to the
+  operation base class and the engine. Keep these rules shared so previews,
+  counts and deletions treat protected data consistently.
 * `total_count()` — rows in a table, for the "% of" column.
 * `db()` — **every database call in the plugin goes through here.** It is the
   one place that documents why a plugin hunting rows no WordPress API can see
@@ -133,7 +143,7 @@ there is no options class and no upgrade routine. `WP_Sweep_Options_Test` boots
 the plugin and fails if any `wp_sweep_*` row appears.
 
 The one tunable is the `wp_sweep_limit_details` filter, defaulting to
-`WP_Sweep::DEFAULT_LIMIT_DETAILS` (500). It was briefly the single field of a
+`Sweep::DEFAULT_LIMIT_DETAILS` (500). It was briefly the single field of a
 settings screen; one field does not earn a screen, an option row, a
 `register_setting()` and a sanitiser.
 
@@ -146,7 +156,7 @@ that ran a 2.0.0 beta.
 `'wp_sweep_' . $name`. They are neither options nor transients. No sweep is
 named `options` or `version`, and `WP_Sweep_Regressions_Test` keeps it that way.
 
-### `includes/class-wp-sweep-admin.php` and `class-wp-sweep-list-table.php`
+### `includes/Admin.php` and `SweepListTable.php`
 
 One screen, `add_management_page()` at `tools.php?page=wp-sweep`, where the
 plugin sat for its whole released life. Sweeping is maintenance against the
@@ -155,7 +165,7 @@ settings screen** — Tools has no submenus, so a second screen would have to
 become a tab of this one, putting a data screen and a settings form on the same
 page. That was tried and reverted; do not propose it again without reading why.
 
-The rows come from `WP_Sweep_List_Table`: pagination at 20, sortable columns,
+The rows come from `SweepListTable`: pagination at 20, sortable columns,
 group views, a bulk sweep and a `no_items()` message. Every sweep carries a
 `description` in `get_sweeps()`, rendered under its name.
 
@@ -229,7 +239,7 @@ since jsdom runs none of core's scripts. The order the fixture transcribes is
 both what PHP prints and what the browser ends up with, and it is only both
 because of those two lines.
 
-`WP_Sweep_Admin::MESSAGE_ID` is printed once, on a `role="status"` div above the
+`Admin::MESSAGE_ID` is printed once, on a `role="status"` div above the
 form, and every Sweep row action carries the same id in `aria-controls`; the
 script resolves the region through that attribute. It used to find it by walking
 back through `.table-sweep`'s previous siblings, which cannot work on this
@@ -272,13 +282,17 @@ before 2.0.0 and are public API — **do not rename them.**
 
 ### Adding a new sweep
 
-1. Add an entry to `WP_Sweep::get_sweeps()`, in the position it must run in,
+1. Add an entry to `Sweep::get_sweeps()`, in the position it must run in,
    **with a `description`** saying what it removes. These rows delete data that
    does not come back, and a label like "Orphaned Term Relationships" tells a
    site owner nothing about whether it is safe to tick.
-2. Add a `case` for it in `count()`, `details()` and `sweep()`.
+2. Add a PascalCase operation class such as `UnapprovedComments` in
+`includes/Operations/UnapprovedComments.php`. It belongs to the `Operations`
+subnamespace, extends `AbstractOperation`
+   and implements count, details and sweep. Regenerate the production
+   autoloader after adding a class.
 3. Add its table type to `get_sweep_types()` and `total_count()` if it is new.
-4. `WP_Sweep_Sweep_Names_Test` fails until all three switches handle it, and
+4. `WP_Sweep_Sweep_Names_Test` fails until its operation is present, and
    `test_every_sweep_carries_a_description` until it has one. The screen needs
    no edit — the rows are generated.
 

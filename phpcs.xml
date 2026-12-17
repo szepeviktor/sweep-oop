@@ -12,6 +12,7 @@
 
 	<!-- Scanning these makes the CI runner run out of memory. -->
 	<exclude-pattern>/vendor/*</exclude-pattern>
+	<exclude-pattern>/autoload/*</exclude-pattern>
 	<exclude-pattern>/node_modules/*</exclude-pattern>
 
 	<rule ref="WordPress"/>
@@ -43,10 +44,12 @@
 	</rule>
 
 	<!--
-		Test files are named test-*.php by WordPress convention rather than
-		class-*.php; the coding standard excepts test classes from that rule.
+		Plugin files follow PSR-4 with case-sensitive declaration names.
+		Tests retain WordPress's test-*.php convention. Composer validates the
+		PSR-4 mapping during strict optimized autoloader generation.
 	-->
-	<rule ref="WordPress.Files.FileName.InvalidClassFileName">
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>/includes/*</exclude-pattern>
 		<exclude-pattern>/tests/*</exclude-pattern>
 	</rule>
 
@@ -109,10 +112,10 @@
 		headers violates 4.3 and 4.4. Sorting changes no state, so this is the
 		sniff being wrong rather than the code.
 
-		Scoped to *-table.php so it cannot quietly cover a real handler.
+		Scoped to SweepListTable.php so it cannot cover a real handler.
 	-->
 	<rule ref="WordPress.Security.NonceVerification">
-		<exclude-pattern>*-table.php</exclude-pattern>
+		<exclude-pattern>*/SweepListTable.php</exclude-pattern>
 	</rule>
 
 	<!--

@@ -5,11 +5,14 @@
  * @package WP-Sweep
  */
 
+use LesterChan\WPSweep\Sweep;
+use LesterChan\WPSweep\RestApi;
+use LesterChan\WPSweep\Operations\Operation;
+
+
 /**
- * The same nineteen names are spelled out in the REST allow list, the WP-CLI
- * command and the switch statements in the core class. A name added to one and
- * missed in another is silently unavailable rather than an error, so the lists
- * are compared here instead of trusted.
+ * The REST API, WP-CLI and operation registry use the same nineteen names.
+ * These tests verify the canonical list and its operation implementations.
  */
 class WP_Sweep_Sweep_Names_Test extends WP_Sweep_TestCase {
 
@@ -57,7 +60,7 @@ class WP_Sweep_Sweep_Names_Test extends WP_Sweep_TestCase {
 	 * nineteen names.
 	 */
 	public function test_rest_api_defers_to_the_canonical_list() {
-		$source = file_get_contents( dirname( __DIR__ ) . '/includes/class-wp-sweep-api.php' );
+		$source = file_get_contents( dirname( __DIR__ ) . '/includes/RestApi.php' );
 
 		$this->assertStringNotContainsString(
 			"'oembed_postmeta'",
@@ -65,7 +68,7 @@ class WP_Sweep_Sweep_Names_Test extends WP_Sweep_TestCase {
 			'The REST API keeps its own copy of the sweep names again.'
 		);
 
-		$api = new WP_Sweep_API();
+		$api = new RestApi( $this->sweep() );
 		foreach ( self::$expected as $name ) {
 			$this->assertTrue( $api->is_sweep_name_valid( $name ), 'The REST API rejects ' . $name . ', which is on the canonical list.' );
 		}
@@ -79,37 +82,26 @@ class WP_Sweep_Sweep_Names_Test extends WP_Sweep_TestCase {
 	 * test run, so this is read from the source.
 	 */
 	public function test_cli_command_defers_to_the_canonical_list() {
-		$source = file_get_contents( dirname( __DIR__ ) . '/includes/class-wp-sweep-command.php' );
+		$source = file_get_contents( dirname( __DIR__ ) . '/includes/Command.php' );
 
 		$this->assertMatchesRegularExpression(
-			'/\$sweeps\s*=\s*WP_Sweep::get_instance\(\)->get_sweep_names\(\);/',
+			'/\$sweeps\s*=\s*\$this->sweep->get_sweep_names\(\);/',
 			$source,
 			'The WP-CLI command keeps its own copy of the sweep names again.'
 		);
 	}
 
 	/**
-	 * Every listed name is handled by all three switch statements.
-	 *
-	 * A name missing from one of them is invisible at runtime: count() and
-	 * details() fall through to their empty defaults and sweep() returns an
-	 * empty message, so the CLI reports success having deleted nothing. The
-	 * only way to tell the difference is to look at the source.
+	 * Every listed sweep has an implementation of the operation contract.
 	 *
 	 * @dataProvider data_expected_names
-	 *
 	 * @param string $name Sweep name.
 	 */
 	public function test_every_listed_name_is_implemented( $name ) {
-		$source = file_get_contents( dirname( __DIR__ ) . '/includes/class-wp-sweep.php' );
-
-		$occurrences = substr_count( $source, "case '{$name}':" );
-
-		$this->assertGreaterThanOrEqual(
-			3,
-			$occurrences,
-			"'{$name}' is missing from count(), details() or sweep()."
-		);
+		$method = new ReflectionMethod( Sweep::class, 'operation' );
+		$method->setAccessible( true );
+		$operation = $method->invoke( $this->sweep(), $name );
+		$this->assertInstanceOf( Operation::class, $operation, "The operation for {$name} does not implement the contract." );
 	}
 
 	/**

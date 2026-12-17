@@ -83,7 +83,7 @@ class WP_Sweep_Options_Test extends WP_Sweep_TestCase {
 	 * Nothing hooks an upgrade check onto admin_init or activation.
 	 */
 	public function test_nothing_hooks_an_upgrade_check() {
-		$code = $this->source_without_comments( '/includes/class-wp-sweep.php' );
+		$code = $this->source_without_comments( '/includes/Sweep.php' );
 
 		$this->assertStringNotContainsString( 'maybe_upgrade', $code, 'An upgrade check is hooked up again.' );
 		$this->assertStringNotContainsString( 'register_activation_hook', $code, 'An activation hook is back.' );

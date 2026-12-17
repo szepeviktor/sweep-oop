@@ -5,7 +5,9 @@
  * @package WP-Sweep
  */
 
-defined( 'ABSPATH' ) || exit;
+declare(strict_types=1);
+
+namespace LesterChan\WPSweep;
 
 /**
  * Cleans up unused, orphaned and duplicated data from the command line.
@@ -20,7 +22,23 @@ defined( 'ABSPATH' ) || exit;
  * claimable by anyone; that is the accepted trade for a word as distinctive as
  * `sweep`.
  */
-class WP_Sweep_Command extends WP_CLI_Command {
+class Command extends \WP_CLI_Command {
+
+	/**
+	 * The sweep service supplied by the plugin bootstrap.
+	 *
+	 * @var Sweep
+	 */
+	private readonly Sweep $sweep;
+
+	/**
+	 * Build the CLI integration.
+	 *
+	 * @param Sweep $sweep Sweep service.
+	 */
+	public function __construct( Sweep $sweep ) {
+		$this->sweep = $sweep;
+	}
 
 	/**
 	 * Clean up unused, orphaned and duplicated data in your WordPress.
@@ -60,12 +78,12 @@ class WP_Sweep_Command extends WP_CLI_Command {
 	 * @return void
 	 */
 	public function __invoke( $args, $assoc_args ) {
-		$sweeps = WP_Sweep::get_instance()->get_sweep_names();
+		$sweeps = $this->sweep->get_sweep_names();
 
 		if ( ! empty( $assoc_args['all'] ) ) {
 			$this->run_sweep( $sweeps );
 
-			WP_CLI::success( __( 'Sweep Complete', 'wp-sweep' ) );
+			\WP_CLI::success( __( 'Sweep Complete', 'wp-sweep' ) );
 
 			return;
 		}
@@ -77,7 +95,7 @@ class WP_Sweep_Command extends WP_CLI_Command {
 		 * the same answer a real sweep gives.
 		 */
 		if ( empty( $requested ) ) {
-			WP_CLI::error( __( 'Name at least one item to sweep, or pass --all to sweep every one.', 'wp-sweep' ) );
+			\WP_CLI::error( __( 'Name at least one item to sweep, or pass --all to sweep every one.', 'wp-sweep' ) );
 		}
 
 		/*
@@ -96,7 +114,7 @@ class WP_Sweep_Command extends WP_CLI_Command {
 		$unknown = array_diff( $requested, $sweeps );
 
 		if ( ! empty( $unknown ) ) {
-			WP_CLI::error(
+			\WP_CLI::error(
 				sprintf(
 					/* translators: %s is a comma-separated list of item names that were not recognised. */
 					__( 'Not something this plugin sweeps: %s. Run `wp help sweep` for the list.', 'wp-sweep' ),
@@ -110,7 +128,7 @@ class WP_Sweep_Command extends WP_CLI_Command {
 		// sweeps that hunt for the meta that deleting them just orphaned.
 		$this->run_sweep( array_values( array_intersect( $sweeps, $requested ) ) );
 
-		WP_CLI::success( __( 'Sweep Complete!', 'wp-sweep' ) );
+		\WP_CLI::success( __( 'Sweep Complete!', 'wp-sweep' ) );
 	}
 
 	/**
@@ -122,14 +140,14 @@ class WP_Sweep_Command extends WP_CLI_Command {
 	 * @return void
 	 */
 	public function run_sweep( $items ) {
-		$sweep = WP_Sweep::get_instance();
+		$sweep = $this->sweep;
 
 		foreach ( $items as $item ) {
 			if ( 0 === (int) $sweep->count( $item ) ) {
 				continue;
 			}
 
-			WP_CLI::success( $sweep->sweep( $item ) );
+			\WP_CLI::success( $sweep->sweep( $item ) );
 		}
 	}
 }

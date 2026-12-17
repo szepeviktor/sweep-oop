@@ -5,11 +5,9 @@
  * @package WP-Sweep
  */
 
-defined( 'ABSPATH' ) || exit;
+declare(strict_types=1);
 
-if ( ! class_exists( 'WP_List_Table' ) ) {
-	require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
-}
+namespace LesterChan\WPSweep;
 
 /**
  * Lists every sweep, what it would remove, and how to remove it.
@@ -23,7 +21,21 @@ if ( ! class_exists( 'WP_List_Table' ) ) {
  * Every row action is a real, nonced link that works with JavaScript turned
  * off. The script intercepts them so the page does not reload nineteen times.
  */
-class WP_Sweep_List_Table extends WP_List_Table {
+class SweepListTable extends \WP_List_Table {
+
+	/**
+	 * The sweep service supplied by the plugin bootstrap.
+	 *
+	 * @var Sweep
+	 */
+	private readonly Sweep $sweep;
+
+	/**
+	 * Requested preview items.
+	 *
+	 * @var array<string, array<mixed>>
+	 */
+	private array $details;
 
 	/**
 	 * Rows per page.
@@ -51,14 +63,19 @@ class WP_Sweep_List_Table extends WP_List_Table {
 
 	/**
 	 * Build the table.
+	 *
+	 * @param Sweep                       $sweep Sweep service.
+	 * @param array<string, array<mixed>> $details Requested preview items.
 	 */
-	public function __construct() {
+	public function __construct( Sweep $sweep, array $details = array() ) {
+		$this->sweep   = $sweep;
+		$this->details = $details;
 		parent::__construct(
 			array(
 				'singular' => 'sweep',
 				'plural'   => 'sweeps',
 				'ajax'     => false,
-				'screen'   => WP_Sweep_Admin::PAGE,
+				'screen'   => Admin::PAGE,
 			)
 		);
 	}
@@ -122,7 +139,7 @@ class WP_Sweep_List_Table extends WP_List_Table {
 		// walking the markup: the region is above the form and the row is
 		// inside it, and the walk that used to bridge that gap never once
 		// found the region on a real screen.
-		return $this->action_link( $item, 'sweep', __( 'Sweep', 'wp-sweep' ), 'button button-primary', array( 'aria-controls' => WP_Sweep_Admin::MESSAGE_ID ) )
+		return $this->action_link( $item, 'sweep', __( 'Sweep', 'wp-sweep' ), 'button button-primary', array( 'aria-controls' => Admin::MESSAGE_ID ) )
 			. ' '
 			. $this->action_link( $item, 'sweep_details', __( 'Details', 'wp-sweep' ), 'button', array( 'aria-expanded' => 'false' ) );
 	}
@@ -186,7 +203,7 @@ class WP_Sweep_List_Table extends WP_List_Table {
 	private function is_grouped() {
 		$args = self::request_args();
 
-		return 'all' === self::current_group()
+		return 'all' === self::current_group( $this->sweep )
 			&& ! array_key_exists( $args['orderby'], $this->get_sortable_columns() );
 	}
 
@@ -206,7 +223,7 @@ class WP_Sweep_List_Table extends WP_List_Table {
 	private function order_by_group( $rows ) {
 		$ordered = array();
 
-		foreach ( array_keys( WP_Sweep::get_instance()->get_sweep_groups() ) as $group ) {
+		foreach ( array_keys( $this->sweep->get_sweep_groups() ) as $group ) {
 			foreach ( $rows as $row ) {
 				if ( $row['group'] === $group ) {
 					$ordered[] = $row;
@@ -218,7 +235,7 @@ class WP_Sweep_List_Table extends WP_List_Table {
 		// is no such row today and nothing should add one, but silently dropping
 		// it would be a worse way to find out.
 		foreach ( $rows as $row ) {
-			if ( ! array_key_exists( $row['group'], WP_Sweep::get_instance()->get_sweep_groups() ) ) {
+			if ( ! array_key_exists( $row['group'], $this->sweep->get_sweep_groups() ) ) {
 				$ordered[] = $row;
 			}
 		}
@@ -247,7 +264,7 @@ class WP_Sweep_List_Table extends WP_List_Table {
 			return;
 		}
 
-		$sweep   = WP_Sweep::get_instance();
+		$sweep   = $this->sweep;
 		$groups  = $sweep->get_sweep_groups();
 		$columns = count( $this->get_columns() );
 		$current = null;
@@ -278,14 +295,14 @@ class WP_Sweep_List_Table extends WP_List_Table {
 	 * @return array
 	 */
 	protected function get_views() {
-		$sweeps  = WP_Sweep::get_instance()->get_sweeps();
-		$current = self::current_group();
+		$sweeps  = $this->sweep->get_sweeps();
+		$current = self::current_group( $this->sweep );
 
 		$views = array(
 			'all' => $this->view_link( 'all', __( 'All', 'wp-sweep' ), count( $sweeps ), $current ),
 		);
 
-		foreach ( WP_Sweep::get_instance()->get_sweep_groups() as $group => $label ) {
+		foreach ( $this->sweep->get_sweep_groups() as $group => $label ) {
 			$views[ $group ] = $this->view_link(
 				$group,
 				$label,
@@ -309,7 +326,7 @@ class WP_Sweep_List_Table extends WP_List_Table {
 	private function view_link( $group, $label, $total, $current ) {
 		$url = add_query_arg(
 			array(
-				'page'  => WP_Sweep_Admin::PAGE,
+				'page'  => Admin::PAGE,
 				'group' => $group,
 			),
 			admin_url( 'tools.php' )
@@ -395,12 +412,14 @@ class WP_Sweep_List_Table extends WP_List_Table {
 	/**
 	 * The group the request asked for.
 	 *
+	 * @param Sweep $sweep Sweep service.
+	 *
 	 * @return string Group name, or 'all'.
 	 */
-	public static function current_group() {
+	public static function current_group( Sweep $sweep ) {
 		$group = self::request_args()['group'];
 
-		return array_key_exists( $group, WP_Sweep::get_instance()->get_sweep_groups() ) ? $group : 'all';
+		return array_key_exists( $group, $sweep->get_sweep_groups() ) ? $group : 'all';
 	}
 
 	/**
@@ -409,8 +428,8 @@ class WP_Sweep_List_Table extends WP_List_Table {
 	 * @return void
 	 */
 	public function prepare_items() {
-		$sweep = WP_Sweep::get_instance();
-		$group = self::current_group();
+		$sweep = $this->sweep;
+		$group = self::current_group( $this->sweep );
 		$defer = self::defer_counts();
 
 		$rows = array();
@@ -567,7 +586,7 @@ class WP_Sweep_List_Table extends WP_List_Table {
 			$name .= '<p class="description">' . esc_html( $item['description'] ) . '</p>';
 		}
 
-		$details = WP_Sweep_Admin::requested_details();
+		$details = $this->details;
 
 		if ( isset( $details[ $item['name'] ] ) && ! empty( $details[ $item['name'] ] ) ) {
 			$list = '';
@@ -624,8 +643,8 @@ class WP_Sweep_List_Table extends WP_List_Table {
 		$nonce = 'sweep' === $action ? 'wp_sweep_' . $item['name'] : 'wp_sweep_details_' . $item['name'];
 
 		$args = array(
-			'page'  => WP_Sweep_Admin::PAGE,
-			'group' => self::current_group(),
+			'page'  => Admin::PAGE,
+			'group' => self::current_group( $this->sweep ),
 			$action => $item['name'],
 		);
 
@@ -722,7 +741,7 @@ class WP_Sweep_List_Table extends WP_List_Table {
 	 */
 	public function column_default( $item, $column_name ) {
 		if ( 'group' === $column_name ) {
-			$groups = WP_Sweep::get_instance()->get_sweep_groups();
+			$groups = $this->sweep->get_sweep_groups();
 
 			return esc_html( isset( $groups[ $item['group'] ] ) ? $groups[ $item['group'] ] : $item['group'] );
 		}

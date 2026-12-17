@@ -145,15 +145,22 @@ The old address was the legacy "plugin file as menu slug" form, which put the pl
 
 Every row has a checkbox and the table has a **Sweep** bulk action, so ticking the header checkbox and applying it does what Sweep All did — and lets you leave out the ones you do not want.
 
-### My snippet calling WPSweep::get_instance() stopped working
+### My snippet calling get_instance() stopped working
 
-The classes are renamed in 2.0.0:
+`Sweep` is a regular service in the `LesterChan\WPSweep` namespace. Construct it
+with `new \LesterChan\WPSweep\Sweep()` and call `count()`, `details()` or `sweep()`
+on that instance. The singleton accessor and global class alias have been removed.
 
-* `WPSweep` is now `WP_Sweep`
-* `WPSweep_Api` is now `WP_Sweep_API`
-* `WPSweep_Command` is now `WP_Sweep_Command`
+`Plugin::boot()` creates one shared service and injects it into `Admin`,
+`RestApi` and `Command`. It calls `register()` on the admin and REST integrations;
+their constructors do not register hooks. Integrations constructing these classes directly must
+also supply a `Sweep` instance. `SweepListTable` accepts the service and an
+optional array of requested preview items.
 
-So `WPSweep::get_instance()->sweep( 'revisions' )` becomes `WP_Sweep::get_instance()->sweep( 'revisions' )`. There is no compatibility alias, so the old name raises a fatal error rather than failing quietly.
+Concrete sweep operations, their `Operation` interface and `AbstractOperation`
+base class live in `LesterChan\WPSweep\Operations` under `includes/Operations/`.
+Release packages must include the Composer autoloader generated with
+`COMPOSER_VENDOR_DIR=autoload composer dump-autoload --optimize --no-dev`.
 
 Every filter and every `wp_sweep_admin_*_sweep` action keeps the name it had.
 
@@ -237,6 +244,6 @@ Requires WordPress 6.8 and PHP 8.2.
 
 **Sweep All is gone.** Every row has a checkbox; tick the one in the header and apply the **Sweep** bulk action for the same effect, with the option of leaving rows out.
 
-**Code holding the singleton needs editing.** `WPSweep::get_instance()` is now `WP_Sweep::get_instance()`, and the `$sweep->limit_details` property is now the `$sweep->limit_details()` method. The old spellings fail rather than falling back. Filter and action names are unchanged, as are the `wp sweep` command and the `/wp-json/sweep/v1/` routes.
+**Code holding the singleton needs editing.** Construct `new \LesterChan\WPSweep\Sweep()` instead of calling `get_instance()`. The global class alias has been removed. Read the detail limit with `$sweep->limit_details()`. Filter and action names are unchanged, as are the `wp sweep` command and the `/wp-json/sweep/v1/` routes.
 
 **Two sweeps remove less than they did, deliberately.** Meta keys protected by the whitelist filters are honoured by the duplicated meta sweeps as well as the orphaned ones, which is what the documentation always said. Matching also moved out of SQL, so an underscore in a protected key is matched literally rather than as a wildcard: `_my_key` protects that key and nothing else. Review your list if you relied on the old behaviour.

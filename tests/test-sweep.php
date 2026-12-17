@@ -1,9 +1,12 @@
 <?php
 /**
- * Tests for WP_Sweep::sweep() — the half that actually deletes things.
+ * Tests for Sweep::sweep() — the half that actually deletes things.
  *
  * @package WP-Sweep
  */
+
+use LesterChan\WPSweep\Sweep;
+
 
 /**
  * Deletion is irreversible, so these assertions check two things every time:

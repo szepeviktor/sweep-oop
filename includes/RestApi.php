@@ -5,7 +5,12 @@
  * @package WP-Sweep
  */
 
-defined( 'ABSPATH' ) || exit;
+declare(strict_types=1);
+
+namespace LesterChan\WPSweep;
+
+use WP_REST_Response;
+
 
 /**
  * Exposes count, details and sweep over the REST API.
@@ -19,7 +24,14 @@ defined( 'ABSPATH' ) || exit;
  * edited. Another plugin can claim the same bare noun and WordPress will not
  * detect it; that is the accepted trade for a word as distinctive as `sweep`.
  */
-class WP_Sweep_API {
+class RestApi {
+
+	/**
+	 * The sweep service supplied by the plugin bootstrap.
+	 *
+	 * @var Sweep
+	 */
+	private readonly Sweep $sweep;
 
 	/**
 	 * The REST namespace every route is registered under.
@@ -29,9 +41,20 @@ class WP_Sweep_API {
 	const REST_NAMESPACE = 'sweep/v1';
 
 	/**
-	 * Register the routes once the REST API is up.
+	 * Build the REST integration.
+	 *
+	 * @param Sweep $sweep Sweep service.
 	 */
-	public function __construct() {
+	public function __construct( Sweep $sweep ) {
+		$this->sweep = $sweep;
+	}
+
+	/**
+	 * Register the routes once the REST API is up.
+	 *
+	 * @return void
+	 */
+	public function register(): void {
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
 	}
 
@@ -52,7 +75,7 @@ class WP_Sweep_API {
 			self::REST_NAMESPACE,
 			'count/(?P<name>\w+)',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
+				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'count' ),
 				'permission_callback' => array( $this, 'permission_check' ),
 				'args'                => $name,
@@ -63,7 +86,7 @@ class WP_Sweep_API {
 			self::REST_NAMESPACE,
 			'details/(?P<name>\w+)',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
+				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'details' ),
 				'permission_callback' => array( $this, 'permission_check' ),
 				'args'                => $name,
@@ -74,7 +97,7 @@ class WP_Sweep_API {
 			self::REST_NAMESPACE,
 			'sweep/(?P<name>\w+)',
 			array(
-				'methods'             => WP_REST_Server::DELETABLE,
+				'methods'             => \WP_REST_Server::DELETABLE,
 				'callback'            => array( $this, 'sweep' ),
 				'permission_callback' => array( $this, 'permission_check' ),
 				'args'                => $name,
@@ -85,16 +108,16 @@ class WP_Sweep_API {
 	/**
 	 * How many items a sweep would remove.
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param \WP_REST_Request $request Request.
 	 * @return WP_REST_Response
 	 */
 	public function count( $request ) {
 		$name = $request->get_param( 'name' );
 
-		return new WP_REST_Response(
+		return new \WP_REST_Response(
 			array(
 				'name'  => $name,
-				'count' => (int) WP_Sweep::get_instance()->count( $name ),
+				'count' => (int) $this->sweep->count( $name ),
 			)
 		);
 	}
@@ -102,14 +125,14 @@ class WP_Sweep_API {
 	/**
 	 * A sample of the items a sweep would remove.
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param \WP_REST_Request $request Request.
 	 * @return WP_REST_Response
 	 */
 	public function details( $request ) {
 		$name    = $request->get_param( 'name' );
-		$details = WP_Sweep::get_instance()->details( $name );
+		$details = $this->sweep->details( $name );
 
-		return new WP_REST_Response(
+		return new \WP_REST_Response(
 			array(
 				'name'  => $name,
 				'count' => count( $details ),
@@ -121,14 +144,14 @@ class WP_Sweep_API {
 	/**
 	 * Run a sweep.
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param \WP_REST_Request $request Request.
 	 * @return WP_REST_Response
 	 */
 	public function sweep( $request ) {
 		$name    = $request->get_param( 'name' );
-		$results = WP_Sweep::get_instance()->sweep( $name );
+		$results = $this->sweep->sweep( $name );
 
-		return new WP_REST_Response(
+		return new \WP_REST_Response(
 			array(
 				'success' => ! empty( $results ),
 				'name'    => $name,
@@ -144,7 +167,7 @@ class WP_Sweep_API {
 	 * @return bool
 	 */
 	public function is_sweep_name_valid( $name ) {
-		return WP_Sweep::get_instance()->is_sweep_name_valid( $name );
+		return $this->sweep->is_sweep_name_valid( $name );
 	}
 
 	/**
@@ -153,6 +176,6 @@ class WP_Sweep_API {
 	 * @return bool
 	 */
 	public function permission_check() {
-		return current_user_can( WP_Sweep::capability( 'rest' ) );
+		return current_user_can( Sweep::capability( 'rest' ) );
 	}
 }

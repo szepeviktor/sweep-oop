@@ -5,6 +5,9 @@
  * @package WP-Sweep
  */
 
+use LesterChan\WPSweep\Sweep;
+
+
 /**
  * Both endpoints delete data or disclose it, so the interesting assertions are
  * the ones about who gets turned away.
@@ -73,12 +76,12 @@ class WP_Sweep_Ajax_Test extends WP_Sweep_Ajax_TestCase {
 	}
 
 	/**
-	 * Returns the plugin singleton.
+	 * Return a sweep service for AJAX assertions.
 	 *
 	 * @return Sweep The plugin instance.
 	 */
 	protected function sweep() {
-		return WP_Sweep::get_instance();
+		return new Sweep();
 	}
 
 	/**

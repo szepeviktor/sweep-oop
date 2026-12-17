@@ -5,6 +5,9 @@
  * @package WP-Sweep
  */
 
+use LesterChan\WPSweep\Sweep;
+
+
 /**
  * The term sweeps delete data that does not come back, and each of them used a
  * proxy for "unused" that was not the same question. Every test here seeds a
@@ -204,7 +207,7 @@ class WP_Sweep_Term_Safety_Test extends WP_Sweep_TestCase {
 	protected function excluded_taxonomies() {
 		// No setAccessible() call: it has done nothing since PHP 8.1 and is
 		// deprecated in 8.5, which phpunit.xml.dist turns into a test error.
-		$method = new ReflectionMethod( WP_Sweep::class, 'excluded_taxonomies_for_sql' );
+		$method = new ReflectionMethod( Sweep::class, 'excluded_taxonomies_for_sql' );
 
 		return $method->invoke( $this->sweep() );
 	}

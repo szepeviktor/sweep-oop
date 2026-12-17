@@ -5,12 +5,41 @@
  * @package WP-Sweep
  */
 
+use LesterChan\WPSweep\Sweep;
+use LesterChan\WPSweep\Admin;
+
+
 /**
  * Seeds the kinds of rubbish WP-Sweep is meant to find, and measures counts as
  * deltas so a shared test database that already holds a stray orphan row cannot
  * turn an assertion red.
  */
 abstract class WP_Sweep_TestCase extends WP_UnitTestCase {
+
+	/**
+	 * The service used by this test.
+	 *
+	 * @var Sweep|null
+	 */
+	private ?Sweep $sweep_service = null;
+
+	/**
+	 * Find the admin integration registered by the real plugin bootstrap.
+	 *
+	 * @return Admin Registered integration.
+	 * @throws LogicException If the plugin did not register its integration.
+	 */
+	protected function admin(): Admin {
+		foreach ( $GLOBALS['wp_filter']['admin_menu']->callbacks as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$function = $callback['function'];
+				if ( is_array( $function ) && $function[0] instanceof Admin ) {
+					return $function[0];
+				}
+			}
+		}
+		throw new LogicException( 'The admin integration was not registered.' );
+	}
 
 	use WP_Sweep_Creates_Admins;
 
@@ -22,16 +51,16 @@ abstract class WP_Sweep_TestCase extends WP_UnitTestCase {
 	protected $baseline = array();
 
 	/**
-	 * Returns the plugin singleton.
+	 * Return this test's sweep service.
 	 *
 	 * Every test goes through this one accessor rather than naming the class,
 	 * so renaming the class is a one-line change here instead of a hundred
 	 * call sites that a missed reference could hide in.
 	 *
-	 * @return WP_Sweep The plugin instance.
+	 * @return Sweep The plugin instance.
 	 */
 	protected function sweep() {
-		return WP_Sweep::get_instance();
+		return $this->sweep_service ??= new Sweep();
 	}
 
 	/**
@@ -92,9 +121,9 @@ abstract class WP_Sweep_TestCase extends WP_UnitTestCase {
 		$GLOBALS['menu']    = array();
 		$GLOBALS['submenu'] = array();
 
-		WP_Sweep_Admin::add_page();
+		$this->admin()->add_page();
 
-		$this->admin_hook_suffix = WP_Sweep_Admin::get_hook_suffix();
+		$this->admin_hook_suffix = $this->admin()->get_hook_suffix();
 
 		return $this->admin_hook_suffix;
 	}
@@ -159,7 +188,7 @@ abstract class WP_Sweep_TestCase extends WP_UnitTestCase {
 
 		try {
 			ob_start();
-			WP_Sweep_Admin::render_page();
+			$this->admin()->render_page();
 			return ob_get_clean();
 		} finally {
 			restore_error_handler();
@@ -395,26 +424,7 @@ abstract class WP_Sweep_TestCase extends WP_UnitTestCase {
 			define( 'WP_UNINSTALL_PLUGIN', 'wp-sweep/wp-sweep.php' );
 		}
 
-		require_once WP_SWEEP_DIR . 'uninstall.php';
-
-		if ( is_multisite() ) {
-			$site_ids = get_sites(
-				array(
-					'fields' => 'ids',
-					'number' => 0,
-				)
-			);
-
-			foreach ( $site_ids as $site_id ) {
-				switch_to_blog( (int) $site_id );
-				wp_sweep_uninstall_site();
-				restore_current_blog();
-			}
-
-			return;
-		}
-
-		wp_sweep_uninstall_site();
+		require dirname( __DIR__ ) . '/uninstall.php';
 	}
 
 	/**

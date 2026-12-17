@@ -5,6 +5,11 @@
  * @package WP-Sweep
  */
 
+use LesterChan\WPSweep\Sweep;
+use LesterChan\WPSweep\Admin;
+use LesterChan\WPSweep\SweepListTable;
+
+
 /**
  * The screen was six hand-written tables until 2.0.0. What matters now is that
  * the list table really is one -- pagination, sorting, row actions, a bulk
@@ -39,7 +44,7 @@ class WP_Sweep_List_Table_Test extends WP_Sweep_TestCase {
 		wp_set_current_user( self::$admin );
 		set_current_screen( 'tools_page_wp-sweep' );
 
-		require_once WP_SWEEP_DIR . 'includes/class-wp-sweep-list-table.php';
+		class_exists( SweepListTable::class );
 	}
 
 	/**
@@ -57,10 +62,10 @@ class WP_Sweep_List_Table_Test extends WP_Sweep_TestCase {
 	/**
 	 * Builds and populates a table for the current request.
 	 *
-	 * @return WP_Sweep_List_Table
+	 * @return SweepListTable
 	 */
 	private function table() {
-		$table = new WP_Sweep_List_Table();
+		$table = new SweepListTable( $this->sweep() );
 		$table->prepare_items();
 
 		return $table;
@@ -142,11 +147,11 @@ class WP_Sweep_List_Table_Test extends WP_Sweep_TestCase {
 
 		$this->assertGreaterThanOrEqual(
 			$sweeps,
-			WP_Sweep_List_Table::PER_PAGE,
+			SweepListTable::PER_PAGE,
 			'The page size is smaller than the number of sweeps, so a group can be split across pages.'
 		);
 		$this->assertSame(
-			WP_Sweep_List_Table::PER_PAGE,
+			SweepListTable::PER_PAGE,
 			$this->table()->get_pagination_arg( 'per_page' ),
 			'The table did not tell WP_List_Table its page size.'
 		);
@@ -194,7 +199,7 @@ class WP_Sweep_List_Table_Test extends WP_Sweep_TestCase {
 	 * its rows so each can sit under a heading.
 	 *
 	 * **The running order is not lost, it was never the display's to carry.**
-	 * WP_Sweep_Admin::handle_bulk_sweep() rebuilds the selection with
+	 * $this->admin()->handle_bulk_sweep() rebuilds the selection with
 	 * array_intersect( get_sweep_names(), $posted ), so a bulk sweep runs in the
 	 * canonical order whatever order the rows were shown in -- which is what
 	 * lets posts be deleted before the sweeps that hunt the meta that deleting
@@ -373,7 +378,7 @@ class WP_Sweep_List_Table_Test extends WP_Sweep_TestCase {
 	public function test_an_unknown_group_shows_everything() {
 		$_GET = array( 'group' => 'nonsense' );
 
-		$this->assertSame( 'all', WP_Sweep_List_Table::current_group(), 'An unknown group was not rejected.' );
+		$this->assertSame( 'all', SweepListTable::current_group( $this->sweep() ), 'An unknown group was not rejected.' );
 		$this->assertCount( count( $this->sweep()->get_sweep_names() ), $this->table()->items, 'An unknown group hid rows.' );
 	}
 
@@ -422,7 +427,7 @@ class WP_Sweep_List_Table_Test extends WP_Sweep_TestCase {
 	 * fails here.
 	 */
 	public function test_every_sweep_carries_a_description() {
-		foreach ( WP_Sweep::get_instance()->get_sweeps() as $name => $args ) {
+		foreach ( $this->sweep()->get_sweeps() as $name => $args ) {
 			$this->assertArrayHasKey( 'description', $args, "The '{$name}' sweep has no description." );
 			$this->assertNotSame( '', trim( (string) $args['description'] ), "The '{$name}' sweep has an empty description." );
 		}
@@ -512,7 +517,7 @@ class WP_Sweep_List_Table_Test extends WP_Sweep_TestCase {
 	 * The default view defers every count and percentage.
 	 */
 	public function test_counts_are_deferred_by_default() {
-		$this->assertTrue( WP_Sweep_List_Table::defer_counts(), 'A bare request does not defer its counts.' );
+		$this->assertTrue( SweepListTable::defer_counts(), 'A bare request does not defer its counts.' );
 
 		$items = $this->table()->items;
 
@@ -567,7 +572,7 @@ class WP_Sweep_List_Table_Test extends WP_Sweep_TestCase {
 		) as $view => $get ) {
 			$_GET = $get;
 
-			$this->assertFalse( WP_Sweep_List_Table::defer_counts(), "The {$view} view still defers its counts." );
+			$this->assertFalse( SweepListTable::defer_counts(), "The {$view} view still defers its counts." );
 
 			$rows = wp_list_pluck( $this->table()->items, 'count', 'name' );
 

@@ -5,6 +5,10 @@
  * @package WP-Sweep
  */
 
+use LesterChan\WPSweep\Admin;
+use LesterChan\WPSweep\SweepListTable;
+
+
 /**
  * The admin screen is the only interface most people ever use, and it is the
  * least covered part of a plugin like this. These tests render it for real and
@@ -439,7 +443,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 	 * The admin script loads on the plugin's own screen.
 	 */
 	public function test_script_is_enqueued_on_the_sweep_screen() {
-		WP_Sweep_Admin::enqueue( $this->register_admin_menu() );
+		$this->admin()->enqueue( $this->register_admin_menu() );
 
 		$this->assertTrue( wp_script_is( 'wp-sweep-admin', 'enqueued' ), 'The admin script is enqueued on the sweep screen.' );
 	}
@@ -452,7 +456,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 	 * @param string $hook Hook suffix of some other screen.
 	 */
 	public function test_script_is_not_enqueued_elsewhere( $hook ) {
-		WP_Sweep_Admin::enqueue( $hook );
+		$this->admin()->enqueue( $hook );
 
 		$this->assertFalse( wp_script_is( 'wp-sweep-admin', 'enqueued' ), 'The admin script is not enqueued on other screens.' );
 	}
@@ -477,7 +481,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 	 * 2.0.0, and jQuery was the only reason this screen loaded it at all.
 	 */
 	public function test_script_has_no_dependencies() {
-		WP_Sweep_Admin::enqueue( $this->register_admin_menu() );
+		$this->admin()->enqueue( $this->register_admin_menu() );
 
 		$script = wp_scripts()->registered['wp-sweep-admin'];
 
@@ -490,7 +494,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 	 * drifts out of sync with it.
 	 */
 	public function test_script_is_the_unminified_source() {
-		WP_Sweep_Admin::enqueue( $this->register_admin_menu() );
+		$this->admin()->enqueue( $this->register_admin_menu() );
 
 		$script = wp_scripts()->registered['wp-sweep-admin'];
 
@@ -525,7 +529,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 	 * Every string the script shows the user is localised.
 	 */
 	public function test_script_is_localised() {
-		WP_Sweep_Admin::enqueue( $this->register_admin_menu() );
+		$this->admin()->enqueue( $this->register_admin_menu() );
 
 		$data = wp_scripts()->registered['wp-sweep-admin']->extra['data'];
 
@@ -547,7 +551,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 
 		$this->assertArrayHasKey( 'tools.php', $submenu, 'Nothing was registered under Tools.' );
 
-		$entries = wp_list_filter( $submenu['tools.php'], array( 2 => WP_Sweep_Admin::PAGE ) );
+		$entries = wp_list_filter( $submenu['tools.php'], array( 2 => Admin::PAGE ) );
 
 		$this->assertCount( 1, $entries, 'The Sweep screen is not under Tools, or is there more than once.' );
 
@@ -572,12 +576,12 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 
 		do_action( 'admin_menu' );
 
-		$this->assertNotContains( WP_Sweep_Admin::PAGE, wp_list_pluck( $menu, 2 ), 'Sweep took a top-level menu slot.' );
-		$this->assertArrayNotHasKey( WP_Sweep_Admin::PAGE, $submenu, 'Sweep is parenting submenus of its own.' );
+		$this->assertNotContains( Admin::PAGE, wp_list_pluck( $menu, 2 ), 'Sweep took a top-level menu slot.' );
+		$this->assertArrayNotHasKey( Admin::PAGE, $submenu, 'Sweep is parenting submenus of its own.' );
 
 		$options = isset( $submenu['options-general.php'] ) ? wp_list_pluck( $submenu['options-general.php'], 2 ) : array();
 
-		$this->assertNotContains( WP_Sweep_Admin::PAGE, $options, 'Sweep filed a screen under Settings.' );
+		$this->assertNotContains( Admin::PAGE, $options, 'Sweep filed a screen under Settings.' );
 	}
 
 	/**
@@ -595,8 +599,8 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 
 		$slugs = wp_list_pluck( $submenu['tools.php'], 2 );
 
-		$this->assertContains( WP_Sweep_Admin::PAGE, $slugs, 'The screen is not registered under Tools.' );
-		$this->assertSame( 'wp-sweep', WP_Sweep_Admin::PAGE, 'The page slug changed.' );
+		$this->assertContains( Admin::PAGE, $slugs, 'The screen is not registered under Tools.' );
+		$this->assertSame( 'wp-sweep', Admin::PAGE, 'The page slug changed.' );
 		$this->assertNotContains( 'wp-sweep/admin.php', $slugs, 'The legacy plugin-file slug is back.' );
 	}
 
@@ -612,15 +616,15 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 		$hook = $this->register_admin_menu();
 
 		$this->assertNotSame( '', $hook, 'A hook suffix was recorded at all.' );
-		$this->assertStringEndsWith( '_page_' . WP_Sweep_Admin::PAGE, $hook, 'And it is the suffix core generated for this page.' );
-		$this->assertSame( $hook, WP_Sweep_Admin::get_hook_suffix(), 'Which is what the accessor hands back, so the two cannot drift.' );
+		$this->assertStringEndsWith( '_page_' . Admin::PAGE, $hook, 'And it is the suffix core generated for this page.' );
+		$this->assertSame( $hook, $this->admin()->get_hook_suffix(), 'Which is what the accessor hands back, so the two cannot drift.' );
 	}
 
 	/**
 	 * Nothing compares the hook against a hardcoded suffix.
 	 */
 	public function test_hook_suffix_is_not_hardcoded() {
-		$code = $this->source_without_comments( '/includes/class-wp-sweep-admin.php' );
+		$code = $this->source_without_comments( '/includes/Admin.php' );
 
 		$this->assertStringNotContainsString( 'toplevel_page_', $code, 'The suffix is not hardcoded as a top-level page.' );
 		$this->assertStringNotContainsString( 'admin_page_wp-sweep', $code, 'Nor as any other guess; core is asked rather than predicted.' );
@@ -644,7 +648,8 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 		$root  = dirname( __DIR__ );
 		$files = array_merge(
 			array( $root . '/wp-sweep.php', $root . '/uninstall.php' ),
-			glob( $root . '/includes/*.php' )
+			glob( $root . '/includes/*.php' ),
+			glob( $root . '/includes/Operations/*.php' )
 		);
 
 		foreach ( $files as $file ) {
@@ -665,10 +670,10 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 	 * wherever it is installed.
 	 */
 	public function test_script_url_is_derived_from_the_main_file() {
-		WP_Sweep_Admin::enqueue( $this->register_admin_menu() );
+		$this->admin()->enqueue( $this->register_admin_menu() );
 
 		$this->assertSame(
-			plugins_url( 'js/wp-sweep-admin.js', WP_SWEEP_MAIN_FILE ),
+			plugins_url( 'js/wp-sweep-admin.js', \LesterChan\WPSweep\Config::get( 'file' ) ),
 			wp_scripts()->registered['wp-sweep-admin']->src,
 			'The script URL is derived from the main file, so moving the plugin cannot break it.'
 		);
@@ -678,23 +683,18 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 	 * The path constants point at the real plugin directory.
 	 */
 	public function test_path_constants_are_consistent() {
-		$this->assertSame( dirname( __DIR__ ) . '/', WP_SWEEP_DIR, 'The directory constant resolves to the plugin directory, with its trailing slash.' );
-		$this->assertSame( 'wp-sweep', WP_SWEEP_SLUG, 'The slug constant is the plugin slug.' );
-		$this->assertStringEndsWith( '/', WP_SWEEP_URL, 'The URL constant carries its trailing slash, so concatenation is safe.' );
-		$this->assertFileExists( WP_SWEEP_DIR . 'includes/class-wp-sweep-admin.php', 'WP_SWEEP_DIR points at the directory the classes actually live in.' );
+		$this->assertSame( dirname( __DIR__ ) . '/', \LesterChan\WPSweep\Config::get( 'directory' ), 'The directory constant resolves to the plugin directory, with its trailing slash.' );
+		$this->assertSame( 'wp-sweep', \LesterChan\WPSweep\Config::get( 'slug' ), 'The slug constant is the plugin slug.' );
+		$this->assertStringEndsWith( '/', \LesterChan\WPSweep\Config::get( 'url' ), 'The URL constant carries its trailing slash, so concatenation is safe.' );
+		$this->assertFileExists( \LesterChan\WPSweep\Config::get( 'directory' ) . 'includes/Admin.php', 'The configured directory contains the admin class.' );
 	}
 
 	/**
-	 * Translations are left to WordPress.
-	 *
-	 * Since WordPress 6.7 an early load_plugin_textdomain() call triggers
-	 * _doing_it_wrong, and core loads translations for WordPress.org-hosted
-	 * plugins by itself at the right moment.
+	 * WordPress loads the plugin's translations automatically.
 	 */
 	public function test_plugin_does_not_load_its_own_textdomain() {
-		$code = $this->source_without_comments( '/includes/class-wp-sweep.php' );
-
-		$this->assertStringNotContainsString( 'load_plugin_textdomain(', $code, 'No textdomain is loaded by hand; WordPress has done that since 4.6.' );
+		$code = $this->source_without_comments( '/wp-sweep.php' );
+		$this->assertStringNotContainsString( 'load_plugin_textdomain(', $code, 'There are no bundled translations to load manually.' );
 	}
 
 	/**
@@ -721,7 +721,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 
 		$this->assertCount( 1, $matches[1], 'The form carries more than one _wpnonce field, so only the last one survives the post.' );
 
-		$table = new WP_Sweep_List_Table();
+		$table = new SweepListTable( $this->sweep() );
 
 		$this->assertSame(
 			1,
@@ -898,7 +898,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 		$this->make_revisions( 2 );
 		$html = $this->render_admin_page();
 
-		$id     = 'id="' . WP_Sweep_Admin::MESSAGE_ID . '"';
+		$id     = 'id="' . Admin::MESSAGE_ID . '"';
 		$region = strpos( $html, $id );
 		$form   = strpos( $html, '<form method="post"' );
 		$table  = strpos( $html, 'table-sweep' );
@@ -935,7 +935,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 			'The region is not a live region, so a sweep finishing is announced to nobody using a screen reader.'
 		);
 		$this->assertStringContainsString(
-			'aria-controls="' . WP_Sweep_Admin::MESSAGE_ID . '"',
+			'aria-controls="' . Admin::MESSAGE_ID . '"',
 			$html,
 			'A Sweep row action does not name the region it reports into, which is the only way the script finds it.'
 		);
@@ -968,7 +968,7 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 
 		$marker  = strpos( $html, '<hr class="wp-header-end">' );
 		$reload  = strpos( $html, 'setting-error-wp_sweep_swept' );
-		$region  = strpos( $html, 'id="' . WP_Sweep_Admin::MESSAGE_ID . '"' );
+		$region  = strpos( $html, 'id="' . Admin::MESSAGE_ID . '"' );
 		$warning = strpos( $html, 'notice notice-warning' );
 
 		$this->assertNotFalse( $marker, 'The screen prints no hr.wp-header-end, so core moves the reload path message to the first heading instead and whatever follows the heading is pushed below it.' );
@@ -993,12 +993,12 @@ class WP_Sweep_Admin_Test extends WP_Sweep_TestCase {
 	}
 
 	/**
-	 * WP_Sweep_Admin::render_page() is the callback add_menu_page() registers,
+	 * $this->admin()->render_page() is the callback add_menu_page() registers,
 	 * and it renders the same screen.
 	 */
 	public function test_admin_page_callback_renders_the_screen() {
 		ob_start();
-		WP_Sweep_Admin::render_page();
+		$this->admin()->render_page();
 		$html = ob_get_clean();
 
 		$this->assertStringContainsString( 'Post Sweep', $html, 'The callback renders the screen headings.' );

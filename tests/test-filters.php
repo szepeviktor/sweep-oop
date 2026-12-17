@@ -459,7 +459,8 @@ class WP_Sweep_Filters_Test extends WP_Sweep_TestCase {
 
 		return array_merge(
 			array( $root . '/wp-sweep.php', $root . '/uninstall.php' ),
-			glob( $root . '/includes/*.php' )
+			glob( $root . '/includes/*.php' ),
+			glob( $root . '/includes/Operations/*.php' )
 		);
 	}
 }

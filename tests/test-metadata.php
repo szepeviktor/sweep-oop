@@ -12,10 +12,65 @@
  * @package WP-Sweep
  */
 
+use LesterChan\WPSweep\Sweep;
+use LesterChan\WPSweep\Admin;
+
+
 /**
  * WP-Sweep against §7.2.
  */
 class WP_Sweep_Metadata_Test extends Plugin_Metadata_TestCase {
+
+	/**
+	 * Metadata formerly supplied by global constants.
+	 *
+	 * @param string $suffix Legacy constant suffix.
+	 * @return string Configured value.
+	 */
+	protected function plugin_constant( $suffix ) {
+		$keys = array(
+			'SLUG'    => 'slug',
+			'VERSION' => 'version',
+		);
+		return \LesterChan\WPSweep\Config::get( $keys[ $suffix ] );
+	}
+
+	/** Plugin classes are namespaced and autoloaded. */
+	public function test_every_class_lives_in_the_file_named_after_it() {
+		$files = array_merge(
+			glob( $this->metadata_root() . '/includes/*.php' ),
+			glob( $this->metadata_root() . '/includes/Operations/*.php' )
+		);
+		$this->assertNotEmpty( $files, 'The plugin must contain autoloaded PHP code.' );
+		foreach ( $files as $file ) {
+			if ( 'index.php' === basename( $file ) ) {
+				continue;
+			}
+			$source    = file_get_contents( $file );
+			$namespace = 'LesterChan\\WPSweep';
+			if ( 'Operations' === basename( dirname( $file ) ) ) {
+				$namespace .= '\\Operations';
+			}
+			$this->assertStringContainsString( 'namespace ' . $namespace . ';', $source, basename( $file ) . ' must match its PSR-4 directory.' );
+			preg_match( '/^(?:(?:final|abstract) )?(?:class|interface|trait) (\w+)/m', $source, $matches );
+			$this->assertNotEmpty( $matches, basename( $file ) . ' must declare an autoloaded symbol.' );
+			$this->assertSame( $matches[1] . '.php', basename( $file ), 'PSR-4 requires matching declaration and file names.' );
+			$symbol = $namespace . '\\' . $matches[1];
+			$this->assertTrue( class_exists( $symbol ) || interface_exists( $symbol ) || trait_exists( $symbol ), $symbol . ' must be autoloadable.' );
+		}
+	}
+
+	/**
+	 * Include operation implementations in the shared metadata checks.
+	 *
+	 * @return string[] Plugin source files.
+	 */
+	protected function metadata_source_files() {
+		return array_merge(
+			parent::metadata_source_files(),
+			glob( $this->metadata_root() . '/includes/Operations/*.php' )
+		);
+	}
 
 	/**
 	 * The version this release ships.
@@ -32,7 +87,7 @@ class WP_Sweep_Metadata_Test extends Plugin_Metadata_TestCase {
 	 * @return string
 	 */
 	protected function class_prefix() {
-		return 'WP_Sweep';
+		return 'Sweep';
 	}
 
 	/**
@@ -56,8 +111,8 @@ class WP_Sweep_Metadata_Test extends Plugin_Metadata_TestCase {
 			// The control that went away.
 			'Sweep All',
 			// The class rename and the property that became a method.
-			'WPSweep::get_instance()',
-			'WP_Sweep::get_instance()',
+			'get_instance()',
+			'LesterChan\\WPSweep\\Sweep',
 			'limit_details',
 			// The whitelist matching that stopped treating _ as a wildcard.
 			'_my_key',
@@ -112,9 +167,9 @@ class WP_Sweep_Metadata_Test extends Plugin_Metadata_TestCase {
 	 * @return void
 	 */
 	protected function register_plugin_assets() {
-		set_current_screen( WP_Sweep_Admin::get_hook_suffix() );
+		set_current_screen( $this->admin()->get_hook_suffix() );
 
-		do_action( 'admin_enqueue_scripts', WP_Sweep_Admin::get_hook_suffix() );
+		do_action( 'admin_enqueue_scripts', $this->admin()->get_hook_suffix() );
 	}
 
 	/**

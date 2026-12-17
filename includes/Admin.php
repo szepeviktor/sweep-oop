@@ -5,7 +5,9 @@
  * @package WP-Sweep
  */
 
-defined( 'ABSPATH' ) || exit;
+declare(strict_types=1);
+
+namespace LesterChan\WPSweep;
 
 /**
  * Registers the admin menu and renders the screen every sweep is run from.
@@ -13,9 +15,25 @@ defined( 'ABSPATH' ) || exit;
  * Until 2.0.0 this was includes/admin.php, a template required at global scope
  * that reached for globals it never declared and repeated the same eleven
  * lines of markup nineteen times. The rows are now generated from
- * WP_Sweep::get_sweeps(), so adding a sweep is one entry in one list.
+ * Sweep::get_sweeps(), so adding a sweep is one entry in one list.
  */
-class WP_Sweep_Admin {
+class Admin {
+
+	/**
+	 * The service shared by the plugin integrations.
+	 *
+	 * @var Sweep
+	 */
+	private readonly Sweep $sweep;
+
+	/**
+	 * Build the admin integration.
+	 *
+	 * @param Sweep $sweep Sweep service.
+	 */
+	public function __construct( Sweep $sweep ) {
+		$this->sweep = $sweep;
+	}
 
 	/**
 	 * The menu and page slug.
@@ -57,30 +75,30 @@ class WP_Sweep_Admin {
 	 *
 	 * @var string
 	 */
-	private static $hook_suffix = '';
+	private $hook_suffix = '';
 
 	/**
 	 * The details a row action asked for, keyed by sweep name.
 	 *
 	 * @var array
 	 */
-	private static $details = array();
+	private $details = array();
 
 	/**
 	 * Hook registration.
 	 *
 	 * @return void
 	 */
-	public static function init() {
-		add_action( 'admin_menu', array( __CLASS__, 'add_page' ) );
-		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
-		add_action( 'wp_ajax_sweep', array( __CLASS__, 'ajax_sweep' ) );
-		add_action( 'wp_ajax_sweep_details', array( __CLASS__, 'ajax_sweep_details' ) );
-		add_action( 'wp_ajax_wp_sweep_count', array( __CLASS__, 'ajax_sweep_count' ) );
-		add_action( 'wp_ajax_wp_sweep_totals', array( __CLASS__, 'ajax_sweep_totals' ) );
+	public function register(): void {
+		add_action( 'admin_menu', array( $this, 'add_page' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
+		add_action( 'wp_ajax_sweep', array( $this, 'ajax_sweep' ) );
+		add_action( 'wp_ajax_sweep_details', array( $this, 'ajax_sweep_details' ) );
+		add_action( 'wp_ajax_wp_sweep_count', array( $this, 'ajax_sweep_count' ) );
+		add_action( 'wp_ajax_wp_sweep_totals', array( $this, 'ajax_sweep_totals' ) );
 		add_filter(
-			'plugin_action_links_' . plugin_basename( WP_SWEEP_MAIN_FILE ),
-			array( __CLASS__, 'action_links' )
+			'plugin_action_links_' . plugin_basename( Config::get( 'file' ) ),
+			array( $this, 'action_links' )
 		);
 	}
 
@@ -90,7 +108,7 @@ class WP_Sweep_Admin {
 	 * @param string[] $links Existing action links.
 	 * @return string[]
 	 */
-	public static function action_links( $links ) {
+	public function action_links( $links ) {
 		array_unshift(
 			$links,
 			sprintf(
@@ -106,12 +124,11 @@ class WP_Sweep_Admin {
 	/**
 	 * The list table, built once the screen is being rendered.
 	 *
-	 * @return WP_Sweep_List_Table
+	 * @return SweepListTable
 	 */
-	private static function list_table() {
-		require_once WP_SWEEP_DIR . 'includes/class-wp-sweep-list-table.php';
+	private function list_table() {
 
-		return new WP_Sweep_List_Table();
+		return new SweepListTable( $this->sweep, $this->details );
 	}
 
 	/**
@@ -119,7 +136,7 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	public static function add_page() {
+	public function add_page() {
 		// Tools, where this screen lived for its whole released life. Sweeping is
 		// maintenance against the installation, which is what core keeps under
 		// Tools beside Site Health, Export and Erase Personal Data.
@@ -129,12 +146,12 @@ class WP_Sweep_Admin {
 		// so a second screen would have had to become a tab of this one, and that
 		// would have made WP-Sweep the only plugin of the nineteen where a data
 		// screen and a settings screen share a page.
-		self::$hook_suffix = add_management_page(
+		$this->hook_suffix = add_management_page(
 			_x( 'Sweep', 'Page title', 'wp-sweep' ),
 			_x( 'WP-Sweep', 'Menu title', 'wp-sweep' ),
-			WP_Sweep::capability( 'sweep' ),
+			Sweep::capability( 'sweep' ),
 			self::PAGE,
-			array( __CLASS__, 'render_page' )
+			array( $this, 'render_page' )
 		);
 	}
 
@@ -143,8 +160,8 @@ class WP_Sweep_Admin {
 	 *
 	 * @return string Hook suffix, or an empty string before admin_menu runs.
 	 */
-	public static function get_hook_suffix() {
-		return self::$hook_suffix;
+	public function get_hook_suffix() {
+		return $this->hook_suffix;
 	}
 
 	/**
@@ -153,8 +170,8 @@ class WP_Sweep_Admin {
 	 * @param string $hook Hook suffix of the screen being rendered.
 	 * @return void
 	 */
-	public static function enqueue( $hook ) {
-		if ( '' === self::$hook_suffix || self::$hook_suffix !== $hook ) {
+	public function enqueue( $hook ) {
+		if ( '' === $this->hook_suffix || $this->hook_suffix !== $hook ) {
 			return;
 		}
 
@@ -164,11 +181,11 @@ class WP_Sweep_Admin {
 		 * is supposed to mirror -- and under a kilobyte gzipped the saving was
 		 * noise.
 		 *
-		 * The URL comes from WP_SWEEP_URL, which is derived from the main file.
+		 * The URL comes from Config::get( 'url' ), which is derived from the main file.
 		 * Building it from the literal 'wp-sweep/js/...' meant the script 404ed
 		 * for anyone who installed the plugin under a different directory name.
 		 */
-		wp_enqueue_script( 'wp-sweep-admin', WP_SWEEP_URL . 'js/wp-sweep-admin.js', array(), WP_SWEEP_VERSION, true );
+		wp_enqueue_script( 'wp-sweep-admin', Config::get( 'url' ) . 'js/wp-sweep-admin.js', array(), Config::get( 'version' ), true );
 
 		wp_localize_script(
 			'wp-sweep-admin',
@@ -188,16 +205,16 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	public static function render_page() {
-		if ( ! current_user_can( WP_Sweep::capability( 'sweep' ) ) ) {
+	public function render_page() {
+		if ( ! current_user_can( Sweep::capability( 'sweep' ) ) ) {
 			wp_die( esc_html__( 'You do not have permission to sweep this site.', 'wp-sweep' ) );
 		}
 
-		$sweep = WP_Sweep::get_instance();
+		$sweep = $this->sweep;
 
-		self::handle_request();
+		$this->handle_request();
 
-		$table = self::list_table();
+		$table = $this->list_table();
 		$table->prepare_items();
 
 		?>
@@ -272,7 +289,7 @@ class WP_Sweep_Admin {
 				?>
 			</p>
 
-			<?php if ( WP_Sweep_List_Table::defer_counts() ) : ?>
+			<?php if ( SweepListTable::defer_counts() ) : ?>
 				<?php
 				/*
 				 * The counts are fetched by the script once the screen is up,
@@ -285,26 +302,26 @@ class WP_Sweep_Admin {
 				?>
 				<noscript>
 					<p>
-						<a href="<?php echo esc_url( add_query_arg( 'counts', 'now', self::page_url() ) ); ?>">
+						<a href="<?php echo esc_url( add_query_arg( 'counts', 'now', $this->page_url() ) ); ?>">
 							<?php esc_html_e( 'Show the counts now. On a large database this can take a while.', 'wp-sweep' ); ?>
 						</a>
 					</p>
 				</noscript>
 			<?php endif; ?>
 
-			<?php self::render_totals(); ?>
+			<?php $this->render_totals(); ?>
 
 			<?php $table->views(); ?>
 
-			<form method="post" action="<?php echo esc_url( self::page_url() ); ?>">
+			<form method="post" action="<?php echo esc_url( $this->page_url() ); ?>">
 				<?php
 				// No wp_nonce_field() here: the list table prints its own, under
-				// the same _wpnonce name. See WP_Sweep_List_Table::bulk_nonce_action().
+				// the same _wpnonce name. See SweepListTable::bulk_nonce_action().
 				$table->display();
 				?>
 			</form>
 
-			<?php self::fire_group_actions(); ?>
+			<?php $this->fire_group_actions(); ?>
 		</div>
 		<?php
 	}
@@ -314,16 +331,16 @@ class WP_Sweep_Admin {
 	 *
 	 * @return string
 	 */
-	private static function page_url() {
+	private function page_url() {
 		$args = array(
 			'page'  => self::PAGE,
-			'group' => WP_Sweep_List_Table::current_group(),
+			'group' => SweepListTable::current_group( $this->sweep ),
 		);
 
 		// The bulk form posts here, and a reader who asked for the counts with
 		// the page is a reader without the script to fetch them afterwards --
 		// so the view they chose has to survive the round trip.
-		if ( WP_Sweep_List_Table::counts_requested_now() ) {
+		if ( SweepListTable::counts_requested_now() ) {
 			$args['counts'] = 'now';
 		}
 
@@ -338,9 +355,9 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	private static function render_totals() {
-		$sweep = WP_Sweep::get_instance();
-		$defer = WP_Sweep_List_Table::defer_counts();
+	private function render_totals() {
+		$sweep = $this->sweep;
+		$defer = SweepListTable::defer_counts();
 
 		// A widefat table rather than a bullet list. These are six rows of
 		// numbers, and as a list they ran together as prose with nothing lining
@@ -360,7 +377,7 @@ class WP_Sweep_Admin {
 		printf( '<th scope="col">%s</th>', esc_html__( 'Currently in your database', 'wp-sweep' ) );
 		echo '</tr></thead><tbody>';
 
-		foreach ( self::totals() as $label => $types ) {
+		foreach ( $this->totals() as $label => $types ) {
 			$parts = array();
 
 			foreach ( $types as $type => $type_label ) {
@@ -394,7 +411,7 @@ class WP_Sweep_Admin {
 	 *
 	 * @return array Type label keyed by type, keyed by group label.
 	 */
-	private static function totals() {
+	private function totals() {
 		/*
 		 * Labelled with plain nouns, not with get_sweep_groups().
 		 *
@@ -437,7 +454,7 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	private static function fire_group_actions() {
+	private function fire_group_actions() {
 		/**
 		 * Fires below the sweep table, where the post sweeps used to end.
 		 *
@@ -491,12 +508,12 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	private static function handle_request() {
-		self::$details = array();
+	private function handle_request() {
+		$this->details = array();
 
-		self::handle_bulk_sweep();
-		self::handle_single_sweep();
-		self::handle_details();
+		$this->handle_bulk_sweep();
+		$this->handle_single_sweep();
+		$this->handle_details();
 	}
 
 	/**
@@ -504,8 +521,8 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	private static function handle_bulk_sweep() {
-		$table = self::list_table();
+	private function handle_bulk_sweep() {
+		$table = $this->list_table();
 
 		if ( 'sweep' !== $table->current_action() ) {
 			return;
@@ -513,7 +530,7 @@ class WP_Sweep_Admin {
 
 		check_admin_referer( $table->bulk_nonce_action() );
 
-		$sweep    = WP_Sweep::get_instance();
+		$sweep    = $this->sweep;
 		$posted   = isset( $_POST['sweep'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['sweep'] ) ) : array();
 		$messages = array();
 
@@ -575,8 +592,8 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	private static function handle_single_sweep() {
-		$sweep = WP_Sweep::get_instance();
+	private function handle_single_sweep() {
+		$sweep = $this->sweep;
 		$name  = isset( $_GET['sweep'] ) ? sanitize_key( wp_unslash( $_GET['sweep'] ) ) : '';
 
 		if ( '' === $name || ! $sweep->is_sweep_name_valid( $name ) ) {
@@ -602,8 +619,8 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	private static function handle_details() {
-		$sweep = WP_Sweep::get_instance();
+	private function handle_details() {
+		$sweep = $this->sweep;
 		$name  = isset( $_GET['sweep_details'] ) ? sanitize_key( wp_unslash( $_GET['sweep_details'] ) ) : '';
 
 		if ( '' === $name || ! $sweep->is_sweep_name_valid( $name ) ) {
@@ -612,7 +629,7 @@ class WP_Sweep_Admin {
 
 		check_admin_referer( 'wp_sweep_details_' . $name );
 
-		self::$details = array( $name => (array) $sweep->details( $name ) );
+		$this->details = array( $name => (array) $sweep->details( $name ) );
 	}
 
 	/**
@@ -620,8 +637,8 @@ class WP_Sweep_Admin {
 	 *
 	 * @return array
 	 */
-	public static function requested_details() {
-		return self::$details;
+	public function requested_details() {
+		return $this->details;
 	}
 
 	/**
@@ -629,15 +646,15 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	public static function ajax_sweep_details() {
-		$sweep = WP_Sweep::get_instance();
+	public function ajax_sweep_details() {
+		$sweep = $this->sweep;
 
 		$name = isset( $_GET['sweep_name'] ) ? sanitize_key( wp_unslash( $_GET['sweep_name'] ) ) : '';
 
 		// Permissions and the name are checked before the referer, so a caller
 		// without the capability gets a JSON error rather than the nonce
 		// failure screen.
-		if ( ! current_user_can( WP_Sweep::capability( 'ajax' ) ) || ! $sweep->is_sweep_name_valid( $name ) ) {
+		if ( ! current_user_can( Sweep::capability( 'ajax' ) ) || ! $sweep->is_sweep_name_valid( $name ) ) {
 			wp_send_json_error( array( 'error' => __( 'Invalid AJAX request.', 'wp-sweep' ) ) );
 		}
 
@@ -651,14 +668,14 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	public static function ajax_sweep() {
-		$sweep = WP_Sweep::get_instance();
+	public function ajax_sweep() {
+		$sweep = $this->sweep;
 
 		$name = isset( $_GET['sweep_name'] ) ? sanitize_key( wp_unslash( $_GET['sweep_name'] ) ) : '';
 		$type = isset( $_GET['sweep_type'] ) ? sanitize_key( wp_unslash( $_GET['sweep_type'] ) ) : '';
 
 		if (
-			! current_user_can( WP_Sweep::capability( 'ajax' ) )
+			! current_user_can( Sweep::capability( 'ajax' ) )
 			|| ! $sweep->is_sweep_name_valid( $name )
 			|| ! $sweep->is_sweep_type_valid( $type )
 		) {
@@ -677,7 +694,7 @@ class WP_Sweep_Admin {
 				'count'      => $count,
 				'total'      => $total_count,
 				'percentage' => $sweep->format_percentage( $count, $total_count ),
-				'stats'      => self::related_totals( $type ),
+				'stats'      => $this->related_totals( $type ),
 			)
 		);
 	}
@@ -692,14 +709,14 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	public static function ajax_sweep_count() {
-		$sweep = WP_Sweep::get_instance();
+	public function ajax_sweep_count() {
+		$sweep = $this->sweep;
 
 		$name = isset( $_GET['sweep_name'] ) ? sanitize_key( wp_unslash( $_GET['sweep_name'] ) ) : '';
 		$type = isset( $_GET['sweep_type'] ) ? sanitize_key( wp_unslash( $_GET['sweep_type'] ) ) : '';
 
 		if (
-			! current_user_can( WP_Sweep::capability( 'ajax' ) )
+			! current_user_can( Sweep::capability( 'ajax' ) )
 			|| ! $sweep->is_sweep_name_valid( $name )
 			|| ! $sweep->is_sweep_type_valid( $type )
 		) {
@@ -729,10 +746,10 @@ class WP_Sweep_Admin {
 	 *
 	 * @return void
 	 */
-	public static function ajax_sweep_totals() {
-		$sweep = WP_Sweep::get_instance();
+	public function ajax_sweep_totals() {
+		$sweep = $this->sweep;
 
-		if ( ! current_user_can( WP_Sweep::capability( 'ajax' ) ) ) {
+		if ( ! current_user_can( Sweep::capability( 'ajax' ) ) ) {
 			wp_send_json_error( array( 'error' => __( 'Invalid AJAX request.', 'wp-sweep' ) ) );
 		}
 
@@ -756,7 +773,7 @@ class WP_Sweep_Admin {
 	 * @param string $type Sweep type.
 	 * @return array Row counts keyed by type.
 	 */
-	private static function related_totals( $type ) {
+	private function related_totals( $type ) {
 		$related = array(
 			'posts'              => array( 'posts', 'postmeta' ),
 			'postmeta'           => array( 'posts', 'postmeta' ),
@@ -776,7 +793,7 @@ class WP_Sweep_Admin {
 			return array();
 		}
 
-		$sweep  = WP_Sweep::get_instance();
+		$sweep  = $this->sweep;
 		$totals = array();
 
 		foreach ( $related[ $type ] as $related_type ) {

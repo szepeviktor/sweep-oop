@@ -36,8 +36,8 @@ function phpSource( name ) {
 		.replace( /^[ \t]*\/\/.*$/gm, '' );
 }
 
-const admin = phpSource( 'includes/class-wp-sweep-admin.php' );
-const listTable = phpSource( 'includes/class-wp-sweep-list-table.php' );
+const admin = phpSource( 'includes/Admin.php' );
+const listTable = phpSource( 'includes/SweepListTable.php' );
 
 /**
  * The fixture, parsed.
@@ -52,7 +52,7 @@ function screen() {
 }
 
 describe( 'the id the region and the row actions share', () => {
-	it( 'is the one WP_Sweep_Admin::MESSAGE_ID declares', () => {
+	it( 'is the one Admin::MESSAGE_ID declares', () => {
 		const declared = admin.match( /const MESSAGE_ID = '([^']+)'/ );
 
 		expect( declared ).not.toBeNull();
@@ -70,7 +70,7 @@ describe( 'the id the region and the row actions share', () => {
 		// The script has no other way to find the region, so a link without
 		// this reports nothing -- which is the bug, in its new clothes.
 		expect( listTable ).toMatch(
-			/'aria-controls' => WP_Sweep_Admin::MESSAGE_ID/,
+			/'aria-controls' => Admin::MESSAGE_ID/,
 		);
 
 		expect(

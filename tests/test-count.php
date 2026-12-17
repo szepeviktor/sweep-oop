@@ -1,9 +1,12 @@
 <?php
 /**
- * Tests for WP_Sweep::count() and WP_Sweep::total_count().
+ * Tests for Sweep::count() and Sweep::total_count().
  *
  * @package WP-Sweep
  */
+
+use LesterChan\WPSweep\Sweep;
+
 
 /**
  * Every sweep must count exactly what it is about to delete. These assertions
@@ -157,7 +160,7 @@ class WP_Sweep_Count_Test extends WP_Sweep_TestCase {
 	 * sweep(), which is about to delete the rows they name.
 	 */
 	public function test_the_duplicated_count_reads_no_row_ids() {
-		$code = $this->source_without_comments( '/includes/class-wp-sweep.php' );
+		$code = $this->source_without_comments( '/includes/Operations/DuplicatedPostmeta.php' ) . $this->source_without_comments( '/includes/Queries.php' );
 
 		$this->assertStringContainsString(
 			'count_protected_meta( $this->duplicated_meta_counts(',
@@ -165,8 +168,8 @@ class WP_Sweep_Count_Test extends WP_Sweep_TestCase {
 			'The duplicated counts do not go through the id-free helper.'
 		);
 
-		$start = strpos( $code, 'private function duplicated_meta_counts' );
-		$end   = strpos( $code, 'private function duplicated_meta(', (int) $start );
+		$start = strpos( $code, 'protected function duplicated_meta_counts' );
+		$end   = strpos( $code, 'protected function duplicated_meta(', (int) $start );
 
 		$this->assertNotFalse( $start, 'duplicated_meta_counts() is gone.' );
 		$this->assertNotFalse( $end, 'duplicated_meta() is gone.' );

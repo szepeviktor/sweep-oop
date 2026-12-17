@@ -78,5 +78,3 @@ if ( ! class_exists( 'WP_CLI' ) ) {
 		}
 	}
 }
-
-require_once dirname( __DIR__ ) . '/includes/class-wp-sweep-command.php';

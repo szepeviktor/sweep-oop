@@ -102,7 +102,7 @@ const GROUP_LABELS = {
  * @return {string} Whatever the code echoed between its markers.
  */
 function wpEval( code ) {
-	const encoded = Buffer.from( code, 'utf8' ).toString( 'base64' );
+	const encoded = Buffer.from( String.raw`use LesterChan\WPSweep\Sweep; ` + code, 'utf8' ).toString( 'base64' );
 
 	const output = execFileSync(
 		'npx',
@@ -153,7 +153,7 @@ function encode( value ) {
  * @return {number} The count.
  */
 function sweepCount( name ) {
-	return wpEvalJson( `(int) WP_Sweep::get_instance()->count( '${ name }' )` );
+	return wpEvalJson( `(int) (new Sweep())->count( '${ name }' )` );
 }
 
 /**
@@ -163,7 +163,7 @@ function sweepCount( name ) {
  * @return {number} The count.
  */
 function totalCount( type ) {
-	return wpEvalJson( `(int) WP_Sweep::get_instance()->total_count( '${ type }' )` );
+	return wpEvalJson( `(int) (new Sweep())->total_count( '${ type }' )` );
 }
 
 /**
@@ -173,7 +173,7 @@ function totalCount( type ) {
  * @return {Array} The details.
  */
 function sweepDetails( name ) {
-	return wpEvalJson( `array_values( (array) WP_Sweep::get_instance()->details( '${ name }' ) )` );
+	return wpEvalJson( `array_values( (array) (new Sweep())->details( '${ name }' ) )` );
 }
 
 /**
@@ -403,7 +403,7 @@ function createJunk( name ) {
 		}
 
 		wp_cache_flush();
-		echo '<<<' . (int) WP_Sweep::get_instance()->count( $name ) . '>>>';`,
+		echo '<<<' . (int) (new Sweep())->count( $name ) . '>>>';`,
 	);
 
 	return sweepCount( name );
@@ -420,7 +420,7 @@ function createJunk( name ) {
  */
 function sweepDirectly( name ) {
 	return wpEval(
-		`echo '<<<' . WP_Sweep::get_instance()->sweep( '${ name }' ) . '>>>';`,
+		`echo '<<<' . (new Sweep())->sweep( '${ name }' ) . '>>>';`,
 	);
 }
 

@@ -62,7 +62,7 @@ test.describe( 'The filters', () => {
 		// pass by finding the unfiltered value they were trying to change.
 		installFilter( 'wp_sweep_limit_details', 'return 3;' );
 
-		expect( wpEvalJson( 'WP_Sweep::get_instance()->limit_details()' ) ).toBe( 3 );
+		expect( wpEvalJson( '(new Sweep())->limit_details()' ) ).toBe( 3 );
 	} );
 
 	test( 'the details limit is a filter, and the screen says what it is', async ( { page } ) => {
@@ -97,7 +97,7 @@ test.describe( 'The filters', () => {
 		// LIMIT 0 returns nothing at all, so a filter that answered zero would
 		// make every details list empty and look like a plugin that had
 		// forgotten how to read.
-		expect( wpEvalJson( 'WP_Sweep::get_instance()->limit_details()' ) ).toBe( 1 );
+		expect( wpEvalJson( '(new Sweep())->limit_details()' ) ).toBe( 1 );
 	} );
 
 	for ( const [ filter, sweep, table, column ] of WHITELISTS ) {
@@ -185,7 +185,7 @@ test.describe( 'The filters', () => {
 				}
 				echo '<<<' . wp_json_encode( array(
 					'before' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->term_relationships} WHERE object_id = 987654" ),
-					'sweep'  => (int) WP_Sweep::get_instance()->count( 'orphan_term_relationships' ),
+					'sweep'  => (int) (new Sweep())->count( 'orphan_term_relationships' ),
 				) ) . '>>>';`,
 			),
 		);

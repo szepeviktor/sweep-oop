@@ -23,6 +23,8 @@
  * @package WP-Sweep
  */
 
+declare(strict_types=1);
+
 // Exit if WordPress did not initiate this uninstall.
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
@@ -34,10 +36,10 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
  *
  * @return void
  */
-function wp_sweep_uninstall_site() {
+$wp_sweep_uninstall_site = static function (): void {
 	delete_option( 'wp_sweep_options' );
 	delete_option( 'wp_sweep_version' );
-}
+};
 
 if ( is_multisite() ) {
 	$wp_sweep_site_ids = get_sites(
@@ -49,9 +51,9 @@ if ( is_multisite() ) {
 
 	foreach ( $wp_sweep_site_ids as $wp_sweep_site_id ) {
 		switch_to_blog( (int) $wp_sweep_site_id );
-		wp_sweep_uninstall_site();
+		$wp_sweep_uninstall_site();
 		restore_current_blog();
 	}
 } else {
-	wp_sweep_uninstall_site();
+	$wp_sweep_uninstall_site();
 }
